@@ -4,7 +4,7 @@ Mumbai Local Wear OS — Automated Timetable Update Pipeline
 
 Executes the zero-cost data extraction and publishing pipeline:
 1. Downloads the upstream Mobond OTA package (https://cdn.mobond.com/mi/mumbaidb.zip).
-2. Inspects upstream version.txt and compares against timetable/metadata.json.
+2. Inspects upstream version.txt and compares against sourceVersion in timetable/metadata.json.
 3. If a newer timetable is available (or --force is provided):
    a. Extracts local/ suburban rail binary assets.
    b. Runs the Python timetable extractor (extract_mumbai_local_timetable.py).
@@ -18,7 +18,10 @@ import os
 import sys
 import io
 import json
+import time
 import zipfile
+import http.client
+import urllib.error
 import urllib.request
 import argparse
 import tempfile
@@ -38,6 +41,10 @@ from validate_watch_db import validate_db, ValidationError
 
 DEFAULT_MOBOND_URL = "https://cdn.mobond.com/mi/mumbaidb.zip"
 
+# Seconds to wait before each new download attempt. The upstream CDN sometimes
+# stalls during the TLS handshake and recovers shortly after.
+RETRY_DELAYS = (15, 30, 60, 120)
+
 
 def fetch_upstream_zip(url: str, dest_path: str):
     print(f"Downloading upstream package from {url}...")
@@ -46,9 +53,27 @@ def fetch_upstream_zip(url: str, dest_path: str):
         "Cache-Control": "no-cache"
     }
     req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        with open(dest_path, "wb") as out_file:
-            shutil.copyfileobj(resp, out_file)
+    attempts = len(RETRY_DELAYS) + 1
+    for attempt in range(1, attempts + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                with open(dest_path, "wb") as out_file:
+                    shutil.copyfileobj(resp, out_file)
+            if not zipfile.is_zipfile(dest_path):
+                raise OSError("Downloaded package is incomplete or not a ZIP file")
+            break
+        except (OSError, http.client.HTTPException) as e:
+            # A client error such as 404 will not fix itself by retrying.
+            permanent = (
+                isinstance(e, urllib.error.HTTPError)
+                and 400 <= e.code < 500
+                and e.code not in (408, 429)
+            )
+            if permanent or attempt == attempts:
+                raise
+            delay = RETRY_DELAYS[attempt - 1]
+            print(f"Attempt {attempt}/{attempts} failed: {e}. Retrying in {delay}s...", flush=True)
+            time.sleep(delay)
     size_mb = os.path.getsize(dest_path) / (1024 * 1024)
     print(f"Downloaded upstream package ({size_mb:.2f} MB).")
 
@@ -126,7 +151,10 @@ def run_pipeline(
 
     current_meta = read_current_metadata(meta_path)
     current_version = current_meta.get("version", "0")
-    print(f"Current published timetable version: {current_version}")
+    # "version" is the date our database was built; "sourceVersion" is upstream's own
+    # stamp. Only the latter can be compared with upstream's version.txt.
+    current_source = current_meta.get("sourceVersion", current_version)
+    print(f"Current published timetable version: {current_version} (source: {current_source})")
 
     with tempfile.TemporaryDirectory() as temp_dir:
         zip_path = os.path.join(temp_dir, "mumbaidb.zip")
@@ -136,15 +164,15 @@ def run_pipeline(
         print(f"Upstream timetable version in package: {upstream_version}")
 
         # Check if update is needed
-        if not force and not is_version_newer(upstream_version, current_version):
-            print(f"\n[OK] Upstream version '{upstream_version}' is already published or not newer than current '{current_version}'.")
+        if not force and not is_version_newer(upstream_version, current_source):
+            print(f"\n[OK] Upstream version '{upstream_version}' is already published or not newer than current source '{current_source}'.")
             print("No database update required.")
             set_github_output("has_updates", "false")
             set_github_output("version", current_version)
-            append_step_summary(f"### 🚆 Mumbai Local Timetable Status\n- **Status:** Already up to date\n- **Version:** `{current_version}`\n- **No changes applied.**")
+            append_step_summary(f"### 🚆 Mumbai Local Timetable Status\n- **Status:** Already up to date\n- **Version:** `{current_version}`\n- **Source Version:** `{current_source}`\n- **No changes applied.**")
             return False
 
-        print(f"\n[UPDATE REQUIRED] Processing new timetable: {upstream_version} > {current_version} (force={force})")
+        print(f"\n[UPDATE REQUIRED] Processing new timetable: {upstream_version} > {current_source} (force={force})")
 
         # Extract local assets from zip
         assets_dir = os.path.join(temp_dir, "assets")
@@ -181,6 +209,7 @@ def run_pipeline(
         shutil.copy2(generated_db, db_path)
 
         # 5. Write metadata
+        meta["sourceVersion"] = upstream_version
         write_metadata_json(meta, db_path)
 
         print("\n" + "=" * 60)
@@ -197,6 +226,7 @@ def run_pipeline(
         append_step_summary(
             f"### 🚆 Mumbai Local Timetable Updated!\n"
             f"- **New Version:** `{meta['version']}`\n"
+            f"- **Source Version:** `{upstream_version}`\n"
             f"- **Trains:** `{meta['trainCount']:,}`\n"
             f"- **Stations:** `{meta['stationCount']:,}`\n"
             f"- **Stop Events:** `{meta['stopEventCount']:,}`\n"

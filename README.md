@@ -95,11 +95,11 @@ app/src/main/java/com/example/mumbailocalwo/
 The timetable data pipeline runs **fully autonomously** via GitHub Actions with zero server maintenance:
 
 ```text
-GitHub Actions Cron (Every 6 Hours)
+GitHub Actions Cron (Once a Day)
        ↓
 Fetch Upstream Mobond OTA package (https://cdn.mobond.com/mi/mumbaidb.zip)
        ↓
-Inspect version.txt vs published timetable/metadata.json
+Inspect version.txt vs sourceVersion in timetable/metadata.json
        ↓
 If unchanged ──→ Stop (0 compute waste)
        ↓
@@ -119,7 +119,7 @@ If newer:
 ### 📊 Viewing Cron Runs, Status & Logs
 
 #### 1. Via Web Browser (GitHub Actions UI)
-- All automated 6-hour cron runs, manual triggers, and execution histories are available at:  
+- All automated daily cron runs, manual triggers, and execution histories are available at:  
   👉 **[GitHub Actions — Automated Timetable Update Pipeline](https://github.com/HAJ1MEI/mumbai-local-wear-os/actions/workflows/update_timetable.yml)**
 - Click on any run to inspect:
   - **Summary**: Upstream version compared, whether an update was required, train/station counts, and SHA-256 checksum.
