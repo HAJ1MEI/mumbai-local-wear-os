@@ -151,8 +151,10 @@ gh workflow run update_timetable.yml -f force=true
 
 ### Option 1: Download Pre-built APK (Recommended)
 
-1. Download the latest `app-debug.apk` from [GitHub Releases](https://github.com/HAJ1MEI/mumbai-local-wear-os/releases).
-2. Install to your smartwatch using **Wireless ADB** or **Bugjaeger**.
+1. Download `mumbai-local-2.0.apk` from the [latest GitHub release](https://github.com/HAJ1MEI/mumbai-local-wear-os/releases/latest).
+2. Install to your smartwatch using **Wireless ADB** or **Bugjaeger** (steps below).
+
+> **Updating from 1.x:** version 2.0 uses a new signing key, so uninstall the old app first with `adb uninstall com.example.mumbailocalwo`. This clears saved routes. The same applies to a copy you built from source.
 
 ---
 
@@ -192,7 +194,7 @@ gh workflow run update_timetable.yml -f force=true
    ```
 4. Install the application:
    ```bash
-   adb -s <WATCH_IP>:<CONNECTION_PORT> install -r app-debug.apk
+   adb -s <WATCH_IP>:<CONNECTION_PORT> install -r mumbai-local-2.0.apk
    ```
 
 ---
@@ -202,7 +204,7 @@ If you don't have a PC nearby, you can install the APK directly from your Androi
 1. Install **Bugjaeger** from the Google Play Store on your Android phone.
 2. Enable Wireless Debugging on your watch.
 3. Pair and connect Bugjaeger to your watch over Wi-Fi.
-4. In the **Packages** tab, tap **+ (Install)**, select the downloaded `app-debug.apk`, and install.
+4. In the **Packages** tab, tap **+ (Install)**, select the downloaded `mumbai-local-2.0.apk`, and install.
 
 ---
 
