@@ -14,3 +14,6 @@ local.properties
 screen.png
 __pycache__/
 *.pyc
+
+# Release signing key backup: never commit
+/SIGNING_KEY_BACKUP.md
