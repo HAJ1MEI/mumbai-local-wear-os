@@ -1,70 +1,47 @@
 package com.example.mumbailocalwo.live.model
 
-enum class LiveKind {
-    AT,
-    BETWEEN,
-    REACHING,
-    CROSSED,
-    ON_TIME,
-    CANCELLED,
-    UNKNOWN
-}
+enum class LiveKind { AT, BETWEEN, REACHING, CROSSED, ON_TIME, CANCELLED, UNKNOWN }
 
-/**
- * Parsed live tracking status for a train from m-Indicator bulk endpoint.
- */
+/** A live report for one train. */
 data class LiveStatus(
     val raw: String,
     val kind: LiveKind,
     val location: String?,
     val delayMinutes: Int?,
     val lessAccurate: Boolean,
-    val fetchedAtMillis: Long = System.currentTimeMillis()
 ) {
     val isCancelled: Boolean get() = kind == LiveKind.CANCELLED
 
-    val isStale: Boolean
-        get() = (System.currentTimeMillis() - fetchedAtMillis) > 15 * 60 * 1000
+    /** Reports such as "Short terminate at Thane". */
+    val isCutShort: Boolean get() = raw.contains("short ", ignoreCase = true)
 
-    /**
-     * Formats chip text with delay and train location per user requirement:
-     * e.g., "● 5 min late · At Diva" or "● On time · At CSMT" or "● 8 min late · Bet. Thane - Diva"
-     */
-    fun getChipText(): String {
-        if (isCancelled) return "⚠ Cancellation reported"
-
-        val delayText = when {
-            delayMinutes != null && delayMinutes == 0 -> "On time"
-            delayMinutes != null && delayMinutes < 0 -> "${-delayMinutes} min early"
-            delayMinutes != null && delayMinutes > 0 -> {
-                val acc = if (lessAccurate) " ~" else ""
-                "$delayMinutes min late$acc"
-            }
-            else -> null
+    /** "On time", "5 min late", or null when the report has no delay. */
+    val delayText: String?
+        get() = when {
+            isCancelled -> "Cancellation reported"
+            delayMinutes == null -> null
+            delayMinutes == 0 -> "On time"
+            delayMinutes < 0 -> "${-delayMinutes} min early"
+            else -> (if (lessAccurate) "~" else "") + "$delayMinutes min late"
         }
 
-        val locText = when {
+    /** "at Diva", "Thane – Diva", or null when the report has no location. */
+    val locationText: String?
+        get() = when {
             location.isNullOrBlank() -> null
-            kind == LiveKind.AT -> "At $location"
-            kind == LiveKind.BETWEEN -> "Bet. $location"
-            kind == LiveKind.REACHING -> "Arr. $location"
-            kind == LiveKind.CROSSED -> "Past $location"
-            else -> location
+            kind == LiveKind.BETWEEN -> location.replace(" - ", " – ")
+            kind == LiveKind.REACHING -> "near $location"
+            kind == LiveKind.CROSSED -> "past $location"
+            else -> "at $location"
         }
 
-        return when {
-            delayText != null && locText != null -> "● $delayText · $locText"
-            delayText != null -> "● $delayText"
-            locText != null -> "● $locText"
-            raw.isNotBlank() -> raw.take(28)
-            else -> "Live"
-        }
-    }
+    val summary: String
+        get() = listOfNotNull(delayText, locationText).joinToString(" · ")
+            .replaceFirstChar { it.uppercase() }
+            .ifEmpty { raw }
 }
 
-/**
- * Detailed live tracking data from single-train endpoint (getlivetraininfo).
- */
+/** Live report for a single train, with crowd details. */
 data class SingleTrainLiveInfo(
     val trainNumber: String,
     val message: String?,

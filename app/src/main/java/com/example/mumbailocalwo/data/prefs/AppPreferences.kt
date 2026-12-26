@@ -2,82 +2,81 @@ package com.example.mumbailocalwo.data.prefs
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 
 /**
- * Manages user preferences, search history, and recent stations for Wear OS.
- * Stored independently of the SQLite database so timetable updates never erase user history.
+ * User preferences, kept outside the timetable database so updates never erase them.
+ * Stations are stored by code: their row ids can change when the timetable is regenerated.
  */
 class AppPreferences(context: Context) {
 
     private val prefs: SharedPreferences =
         context.getSharedPreferences("mumbai_local_prefs", Context.MODE_PRIVATE)
 
-    companion object {
-        private const val KEY_RECENT_STATIONS = "recent_stations"
-        private const val KEY_LAST_FROM = "last_from_id"
-        private const val KEY_LAST_TO = "last_to_id"
-        private const val KEY_AUTO_LIVE = "auto_live_enabled"
-        private const val KEY_TIMETABLE_VERSION = "timetable_version"
-        private const val KEY_LAST_UPDATE_CHECK = "last_update_check"
+    private companion object {
+        const val KEY_ROUTE = "route"
+        const val KEY_SAVED_ROUTES = "saved_routes"
+        const val KEY_RECENT_CODES = "recent_station_codes"
+        const val KEY_AUTO_LIVE = "auto_live_enabled"
+        const val KEY_LAST_UPDATE_CHECK = "last_update_check"
+
+        // Version 1.0 stored row ids. Read once to carry the last search over.
+        const val KEY_OLD_FROM = "last_from_id"
+        const val KEY_OLD_TO = "last_to_id"
+
+        const val MAX_RECENTS = 5
+        const val MAX_SAVED = 8
     }
 
     var autoLiveEnabled: Boolean
         get() = prefs.getBoolean(KEY_AUTO_LIVE, true)
-        set(value) = prefs.edit().putBoolean(KEY_AUTO_LIVE, value).apply()
-
-    var lastFromStationId: Long?
-        get() {
-            val v = prefs.getLong(KEY_LAST_FROM, -1L)
-            return if (v != -1L) v else null
-        }
-        set(value) {
-            if (value != null) {
-                prefs.edit().putLong(KEY_LAST_FROM, value).apply()
-            } else {
-                prefs.edit().remove(KEY_LAST_FROM).apply()
-            }
-        }
-
-    var lastToStationId: Long?
-        get() {
-            val v = prefs.getLong(KEY_LAST_TO, -1L)
-            return if (v != -1L) v else null
-        }
-        set(value) {
-            if (value != null) {
-                prefs.edit().putLong(KEY_LAST_TO, value).apply()
-            } else {
-                prefs.edit().remove(KEY_LAST_TO).apply()
-            }
-        }
-
-    var timetableVersion: String
-        get() = prefs.getString(KEY_TIMETABLE_VERSION, "20260928") ?: "20260928"
-        set(value) = prefs.edit().putString(KEY_TIMETABLE_VERSION, value).apply()
+        set(value) = prefs.edit { putBoolean(KEY_AUTO_LIVE, value) }
 
     var lastUpdateCheckMillis: Long
         get() = prefs.getLong(KEY_LAST_UPDATE_CHECK, 0L)
-        set(value) = prefs.edit().putLong(KEY_LAST_UPDATE_CHECK, value).apply()
+        set(value) = prefs.edit { putLong(KEY_LAST_UPDATE_CHECK, value) }
 
-    fun getRecentStationIds(): List<Long> {
-        val raw = prefs.getString(KEY_RECENT_STATIONS, "") ?: ""
-        if (raw.isBlank()) return emptyList()
-        return raw.split(",").mapNotNull { it.trim().toLongOrNull() }
+    /** Last route viewed, as from/to station codes. Drives Home, the tile and the complication. */
+    var routeCodes: Pair<String, String>?
+        get() = prefs.getString(KEY_ROUTE, null)?.toRoute()
+        set(value) = prefs.edit {
+            if (value == null) remove(KEY_ROUTE) else putString(KEY_ROUTE, value.encode())
+        }
+
+    var savedRouteCodes: List<Pair<String, String>>
+        get() = prefs.getString(KEY_SAVED_ROUTES, null).orEmpty().split(",").mapNotNull { it.toRoute() }
+        set(value) = prefs.edit {
+            putString(KEY_SAVED_ROUTES, value.take(MAX_SAVED).joinToString(",") { it.encode() })
+        }
+
+    val recentStationCodes: List<String>
+        get() = prefs.getString(KEY_RECENT_CODES, null).orEmpty().split(",").filter { it.isNotBlank() }
+
+    fun addRecentStation(code: String) = prefs.edit {
+        putString(KEY_RECENT_CODES, (listOf(code) + (recentStationCodes - code)).take(MAX_RECENTS).joinToString(","))
     }
 
-    fun addRecentStation(stationId: Long) {
-        val current = getRecentStationIds().toMutableList()
-        current.remove(stationId)
-        current.add(0, stationId)
-        val capped = current.take(5)
-        prefs.edit().putString(KEY_RECENT_STATIONS, capped.joinToString(",")).apply()
+    /** Returns the row ids of the last search made in version 1.0, then forgets them. */
+    fun takeOldRouteIds(): Pair<Int, Int>? {
+        if (!prefs.contains(KEY_OLD_FROM) && !prefs.contains(KEY_OLD_TO)) return null
+        val from = prefs.getLong(KEY_OLD_FROM, -1L).toInt()
+        val to = prefs.getLong(KEY_OLD_TO, -1L).toInt()
+        prefs.edit { remove(KEY_OLD_FROM); remove(KEY_OLD_TO) }
+        return if (from > 0 && to > 0) from to to else null
     }
 
-    fun clearRecents() {
-        prefs.edit()
-            .remove(KEY_RECENT_STATIONS)
-            .remove(KEY_LAST_FROM)
-            .remove(KEY_LAST_TO)
-            .apply()
+    fun clearHistory() = prefs.edit {
+        remove(KEY_ROUTE)
+        remove(KEY_SAVED_ROUTES)
+        remove(KEY_RECENT_CODES)
+        remove(KEY_OLD_FROM)
+        remove(KEY_OLD_TO)
+    }
+
+    private fun Pair<String, String>.encode() = "$first>$second"
+
+    private fun String.toRoute(): Pair<String, String>? {
+        val parts = split(">")
+        return if (parts.size == 2) parts[0] to parts[1] else null
     }
 }

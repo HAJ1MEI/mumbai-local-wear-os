@@ -12,7 +12,7 @@ import java.util.concurrent.TimeUnit
 
 class MetadataClient(context: Context) {
 
-    private val networkGate = NetworkGate(context.applicationContext)
+    private val networkGate = NetworkGate()
 
     private val httpClient = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS)

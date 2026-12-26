@@ -35,6 +35,11 @@ class TimetableDatabase private constructor(private val context: Context) {
     }
 
     private var database: SQLiteDatabase? = null
+
+    /** Changes every time a timetable file is opened, so caches know when to reload. */
+    @Volatile
+    var generation: Int = 0
+        private set
     private val dbDir: File = File(context.filesDir, DB_DIR)
     private val dbFile: File = File(dbDir, DB_NAME)
 
@@ -110,6 +115,7 @@ class TimetableDatabase private constructor(private val context: Context) {
                 null,
                 SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS
             )
+            generation++
             Log.i(TAG, "Database opened: ${dbFile.absolutePath}")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to open database", e)
@@ -223,20 +229,6 @@ class TimetableDatabase private constructor(private val context: Context) {
         } catch (e: Exception) {
             Log.e(TAG, "Failed to read metadata key: $key", e)
             null
-        }
-    }
-
-    /**
-     * Sets or updates a metadata value in the metadata table.
-     */
-    fun setMetadataValue(key: String, value: String) {
-        try {
-            getReadableDatabase()?.execSQL(
-                "INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                arrayOf(key, value)
-            )
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to write metadata key: $key", e)
         }
     }
 

@@ -4,51 +4,41 @@ import com.example.mumbailocalwo.live.model.LiveStatus
 import com.example.mumbailocalwo.live.model.SingleTrainLiveInfo
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * In-memory process-level cache for live train tracking statuses.
- * Retains responses with timestamps and provides fast lookup for details screens.
- */
+/** Live statuses by train number, and when they were fetched. */
+data class LiveSnapshot(val statuses: Map<String, LiveStatus>, val fetchedAtMillis: Long) {
+    val ageMillis: Long get() = System.currentTimeMillis() - fetchedAtMillis
+
+    fun statusFor(trainNumber: String?): LiveStatus? {
+        val number = trainNumber?.trim() ?: return null
+        return statuses[number] ?: statuses[number.trimStart('0')]
+    }
+}
+
+/** In-memory cache of live responses, shared by all screens. */
 object LiveCache {
+    const val FRESH_MILLIS = 60_000L
+    private const val USABLE_MILLIS = 15 * 60_000L
 
-    private val bulkCache = ConcurrentHashMap<String, BulkSnapshot>()
-    private val singleTrainCache = ConcurrentHashMap<String, SingleTrainLiveInfo>()
-    private val trainToStatusIndex = ConcurrentHashMap<String, LiveStatus>()
-
-    data class BulkSnapshot(
-        val key: String,
-        val statuses: Map<String, LiveStatus>,
-        val fetchedAtMillis: Long = System.currentTimeMillis()
-    )
+    private val byStation = ConcurrentHashMap<String, LiveSnapshot>()
+    private val byTrain = ConcurrentHashMap<String, SingleTrainLiveInfo>()
 
     fun saveBulk(lineCode: String, stationCode: String, statuses: Map<String, LiveStatus>) {
-        val key = "${lineCode.uppercase()}:${stationCode.uppercase()}"
-        bulkCache[key] = BulkSnapshot(key, statuses)
-        // Also index each individual train number for instant lookup on details screen
-        for ((trainNumber, status) in statuses) {
-            trainToStatusIndex[trainNumber] = status
-        }
+        byStation["$lineCode:$stationCode"] = LiveSnapshot(statuses, System.currentTimeMillis())
     }
 
-    fun getBulk(lineCode: String, stationCode: String): BulkSnapshot? {
-        val key = "${lineCode.uppercase()}:${stationCode.uppercase()}"
-        return bulkCache[key]
-    }
+    fun getBulk(lineCode: String, stationCode: String): LiveSnapshot? =
+        byStation["$lineCode:$stationCode"]?.takeIf { it.ageMillis < USABLE_MILLIS }
 
-    fun getStatusForTrain(trainNumber: String): LiveStatus? {
-        return trainToStatusIndex[trainNumber]
-    }
+    /** The most recent list status for a train, whichever station it was fetched for. */
+    fun getStatusForTrain(trainNumber: String): LiveStatus? = byStation.values
+        .filter { it.ageMillis < USABLE_MILLIS }
+        .sortedByDescending { it.fetchedAtMillis }
+        .firstNotNullOfOrNull { it.statusFor(trainNumber) }
 
     fun saveSingleTrainInfo(info: SingleTrainLiveInfo) {
-        singleTrainCache[info.trainNumber] = info
+        byTrain[info.trainNumber] = info
     }
 
-    fun getSingleTrainInfo(trainNumber: String): SingleTrainLiveInfo? {
-        return singleTrainCache[trainNumber]
-    }
-
-    fun clear() {
-        bulkCache.clear()
-        singleTrainCache.clear()
-        trainToStatusIndex.clear()
-    }
+    fun getSingleTrainInfo(trainNumber: String): SingleTrainLiveInfo? =
+        byTrain[trainNumber]?.takeIf { System.currentTimeMillis() - it.fetchedAtMillis < USABLE_MILLIS }
 }

@@ -1,7 +1,7 @@
 # Mumbai Local for Wear OS (MumbaiLocalWO) 🚆⌚
 
 [![Wear OS](https://img.shields.io/badge/Wear%20OS-API%2030%2B-blue.svg)](https://developer.android.com/wear)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-purple.svg)](https://kotlinlang.org/)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.2-purple.svg)](https://kotlinlang.org/)
 [![Material 3](https://img.shields.io/badge/Material%203-Wear%20Compose-green.svg)](https://developer.android.com/jetpack/compose)
 [![Release](https://img.shields.io/github/v/release/HAJ1MEI/mumbai-local-wear-os?include_prereleases&color=orange)](https://github.com/HAJ1MEI/mumbai-local-wear-os/releases)
 [![Timetable Pipeline](https://github.com/HAJ1MEI/mumbai-local-wear-os/actions/workflows/update_timetable.yml/badge.svg)](https://github.com/HAJ1MEI/mumbai-local-wear-os/actions/workflows/update_timetable.yml)
@@ -13,57 +13,45 @@ An offline-first, standalone Wear OS application for Mumbai Suburban Railway com
 
 ## 📸 Overview & Design
 
-Built for quick wrist glanceability and thumb ergonomics on Wear OS:
-- **Pure AMOLED Black (`#000000`)**: Maximizes battery life on OLED watch displays.
-- **Curved Bezel Geometry**: Padding and constraints prevent edge clipping on circular screens.
-- **Micro-Animations & Visual Hierarchy**: Color-coded delay badges, live position banners, and glowing train indicators.
+Built for a quick glance on the platform:
+- **Your next train first**: the app opens on the next departure for your last route, with a live countdown.
+- **Amber on black**, after the platform indicator boards. Amber always means "next train" or "main action".
+- **Round-screen lists** that scroll with the rotating bezel or crown, and shrink towards the edges.
+- **Follows the watch**: 12- or 24-hour times and system text size.
 
 ---
 
 ## ✨ Features
 
-### 1. 📴 100% Offline-First Timetable Engine
-- **Full Suburban Network Coverage**: Pre-packaged SQLite timetable covering **Central (Main)**, **Western**, **Harbour**, and **Trans-Harbour** lines.
-- **Extensive Database**: Over **3,100+ trains**, **140+ stations**, and **53,000+ stop schedules**.
-- **Instant Search**: Sub-second queries executed completely locally on device—no internet connection required to look up departure times, platforms, or schedules.
-- **Service Day Awareness**: Accurate day-of-week schedule filters (Weekdays, Sundays, Saturday specials).
+### 1. 📴 Offline timetable
+- Bundled SQLite timetable for the Central, Western, Harbour, Trans-Harbour, Uran and Diva–Vasai–Panvel lines: 3,100+ trains, 142 stations and 53,000+ stops.
+- Aware of operating days. The service day runs from 03:00 to 02:59, so trains after midnight stay with the evening they belong to.
 
-### 2. 🔍 Point-to-Point Search (Direct & Connecting Routes)
-- **Station Search**: Fast station selector with recent searches and line categorization.
-- **Direct Trains**: Displays all direct services between Origin and Destination with departure countdowns.
-- **Connecting & Interchange Engine**: When no direct trains run between lines (e.g. Central ↔ Western), automatically detects optimal interchange junctions (such as Dadar or Kurla) and displays two-leg journey cards (`Leg 1: To Dadar`, `Leg 2: To Destination`).
+### 2. 🏠 Home
+- Next train on your last route: time, countdown, train type, platform, arrival and live delay, plus the ones after it.
+- One tap for the return trip, and saved routes.
 
-### 3. 🚉 Board Train by Station & Direction
-- Pick your boarding station, select the line, and choose your direction (e.g., *Towards Kalyan / Karjat / Kasara* or *Towards CSMT*).
-- Real-time departure feed showing scheduled departures, train speed (Fast/Slow), destination, and live delays.
+### 3. 🔍 Plan a trip
+- Pick From, then To. Find stations by voice or keyboard, from recent ones, or by jumping to a letter.
+- Trains are listed from the next one onwards. Filter by Fast, Slow or AC.
+- When direct trains are scarce, the planner finds the best change across every shared station, allows at least 5 minutes between trains, and warns when a late first train could break the connection.
 
-### 4. 📡 Real-Time Crowdsourced Live Tracking
-- Seamlessly queries the live crowdsourced tracking network.
-- **Live Status Badges**:
-  - `🟢 On Time`
-  - `🟡 X min late`
-  - `🔴 Cancelled` / `⚪ Not Running Today`
-- **Current Train Location**: Highlights exact train position on the summary card:
-  - `At Station` (e.g. `🟡 1 min late · At Vithalwadi`)
-  - `Between Stations` (e.g. `🟡 3 min late · Bet. Thane & Diva`)
-- **Smart 60s TTL Cache**: Prevents duplicate network calls and conserves watch battery and cellular data.
+### 4. 🚉 Station board
+- Every direction from a station with its next departure, then the full list of trains.
 
-### 5. 🗺️ Station Timeline Visualizer
-- Visual vertical timeline for every train showing all intermediate stops and scheduled times.
-- **Interactive Live Marker**:
-  - **Train at Station**: Highlights the station card with an emerald green border (`#00E676`), soft glow, and a `🚆` train icon.
-  - **Train In Transit**: Displays a dedicated `🚆 [Between Station A & Station B]` card inserted right between the two stations on the route.
-- **Auto-Scroll to Train**: Automatically scrolls and centers on the train's active location when opening the detail view.
+### 5. 📡 Live status
+- Delay and position from the crowdsourced tracking network (Central, Western and Harbour lines).
+- Late trains stay listed until they really leave, and are ordered by expected departure.
+- Responses are cached for a minute. Automatic loading can be turned off in Settings.
 
-### 6. 🔄 Over-The-Air (OTA) Timetable Updates (Phase 5)
-- **Remote Version Check**: Checks GitHub-hosted timetable metadata against the locally installed database.
-- **Background Streaming Download**: Downloads updated timetable SQLite database (`.db`) directly on the watch with progress percentage and transferred MB.
-- **Integrity & Security Validation**:
-  - Computes and verifies **SHA-256** checksum.
-  - Executes SQLite `PRAGMA integrity_check`.
-  - Verifies presence of all core tables and validates minimum record thresholds before touching active data.
-- **Zero-Downtime Atomic Swap**: Swaps the new database in place atomically. If an update fails or is interrupted, the existing database remains untouched.
-- **Live Lifecycle Refresh**: Returning to Settings or the Home screen instantly updates the active timetable date.
+### 6. 🗺️ Train details
+- Line diagram of the stops on your ride, the train's live position, platforms, and which side the doors open.
+
+### 7. ⌚ Tile and complication
+- The next trains on your last route, one swipe away or on the watch face. They use timetable times and move on by themselves as trains leave.
+
+### 8. 🔄 Over-the-air timetable updates
+- **Settings → Update timetable** downloads the latest timetable, checks its SHA-256, integrity and tables, then swaps it in. If anything fails, the current timetable stays.
 
 ---
 
@@ -71,43 +59,33 @@ Built for quick wrist glanceability and thumb ergonomics on Wear OS:
 
 | Layer | Technologies |
 |---|---|
-| **Platform** | Wear OS 3.0+ (Target API 34, Min API 30) |
-| **Language** | Kotlin 2.0.21 |
-| **UI Framework** | Jetpack Compose for Wear OS 1.4+, Wear Material 3 1.0+, Wear Foundation |
-| **Concurrency** | Kotlin Coroutines, StateFlow, SharedFlow |
-| **Database** | SQLite via custom thread-safe Room/Android SQLite wrapper with atomic file swap support |
-| **Networking** | OkHttp 4 with transparent GZIP / chunked decompression, timeout gates |
-| **Battery Optimization** | Wear OS `NetworkGate` handles radio wake lock & Bluetooth/Wi-Fi proxy transitions |
+| **Platform** | Wear OS 3.0+ (Min API 30, Target API 37) |
+| **Language** | Kotlin 2.2 |
+| **UI** | Compose for Wear OS, Wear Material 3, ProtoLayout tiles |
+| **Concurrency** | Kotlin Coroutines, StateFlow |
+| **Database** | Android SQLite with atomic file swap |
+| **Networking** | OkHttp 4 |
 
 ### Directory Structure
 
 ```
 app/src/main/java/com/example/mumbailocalwo/
-├── data/
-│   ├── db/                 # TimetableDatabase, SQLite schema & atomic swap logic
-│   ├── model/              # Station, Train, SearchResult data models
-│   └── repository/         # TimetableRepository (caching, queries, interchange routing)
-├── live/
-│   ├── model/              # LiveStatus, DelayStatus models
-│   ├── LiveApiClient.kt    # HTTP client for live tracking
-│   ├── LiveCache.kt        # In-memory TTL cache
-│   └── LiveStatusParser.kt # Parser for live tracking responses
-├── net/
-│   └── NetworkGate.kt      # Wear OS radio & network acquisition helper
-├── presentation/
-│   ├── board/              # Boarding station, direction & train list screens
-│   ├── components/         # Wear OS cards, station badges, delay pills, message states
-│   ├── home/               # Circular Home screen with full-width action tiles
-│   ├── search/             # Station picker & search results screens
-│   ├── settings/           # Settings, auto-live toggle, timetable version
-│   ├── traindetail/        # Train detail & station timeline visualizer
-│   └── update/             # UpdateStatusScreen with download progress
-└── update/
-    ├── model/              # UpdateMetadata data class
-    ├── DatabaseDownloader  # Chunked file streaming with progress
-    ├── DatabaseValidator   # SHA256 & SQLite schema integrity checker
-    ├── MetadataClient      # Remote metadata JSON fetcher
-    └── UpdateManager       # Update workflow & state machine
+├── data/            # SQLite queries, models, preferences, TimetableRepository
+├── domain/          # Service-day time, connection planner, filters, station search (no Android UI)
+├── live/            # Live tracking client, cache, parser, train position
+├── net/             # Network retry
+├── update/          # Timetable download, validation and install
+├── tile/            # Next-trains tile
+├── complication/    # Next-train watch face complication
+└── presentation/
+    ├── components/  # List scaffold, journey card, live tracker, clock
+    ├── home/        # Next train and shortcuts
+    ├── picker/      # Station picker
+    ├── departures/  # Trip results, station boards, directions
+    ├── train/       # Train details, trips with a change
+    ├── settings/    # Settings
+    ├── update/      # Update progress
+    └── theme/       # Colours
 ```
 
 ---
@@ -135,7 +113,7 @@ If newer:
 ```
 
 ### Wear OS Client Behavior
-- Update checking on the watch is **strictly on-demand / manual** via **Settings → Check for updates**.
+- Update checking on the watch is **strictly on-demand / manual** via **Settings → Update timetable**.
 - **No battery-draining background polling**: The watch avoids running unnecessary background workers or wake locks, preserving smartwatch battery life while ensuring commuters can grab updates whenever desired.
 
 ### 📊 Viewing Cron Runs, Status & Logs

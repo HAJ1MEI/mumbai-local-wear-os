@@ -1,5 +1,7 @@
 package com.example.mumbailocalwo.data.model
 
+import java.time.DayOfWeek
+
 /**
  * Represents a train with its core attributes (without stop details).
  */
@@ -43,7 +45,7 @@ data class Train(
         get() = when (trainType) {
             "FAST" -> "Fast"
             "SLOW" -> "Slow"
-            "SEMI_FAST" -> "Semi-Fast"
+            "SEMI_FAST" -> "Semi-fast"
             "EXPRESS" -> "Express"
             "MEMU" -> "MEMU"
             "PASSENGER" -> "Passenger"
@@ -51,10 +53,9 @@ data class Train(
             else -> trainType
         }
 
-    /** Returns the operating days as a list. */
-    val operatingDaysList: List<String>
-        get() = operatingDays.split(",").filter { it.isNotBlank() }
+    val isFast: Boolean
+        get() = trainType == "FAST" || trainType == "SEMI_FAST" || trainType == "EXPRESS"
 
-    /** Check if train runs on a specific day. */
-    fun runsOn(day: String): Boolean = day.uppercase() in operatingDaysList
+    fun runsOn(day: DayOfWeek): Boolean =
+        operatingDays.split(",").any { it.trim().equals(day.name.take(3), ignoreCase = true) }
 }

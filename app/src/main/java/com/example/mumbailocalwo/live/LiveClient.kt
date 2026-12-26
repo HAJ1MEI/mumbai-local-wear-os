@@ -4,7 +4,11 @@ import android.content.Context
 import com.example.mumbailocalwo.live.model.LiveStatus
 import com.example.mumbailocalwo.live.model.SingleTrainLiveInfo
 import com.example.mumbailocalwo.net.NetworkGate
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -13,7 +17,7 @@ import java.util.concurrent.TimeUnit
 
 class LiveClient(context: Context) {
 
-    private val networkGate = NetworkGate(context.applicationContext)
+    private val networkGate = NetworkGate()
 
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(5, TimeUnit.SECONDS)
@@ -85,11 +89,34 @@ class LiveClient(context: Context) {
                     Result.success(result)
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             android.util.Log.e("LiveClient", "Failed to fetch live trains for $cleanLine-$cleanStation", e)
             Result.failure(e)
         }
     }
+
+    /**
+     * Live status of every train near a station, merged across [lines]. Uses the cache unless it is
+     * older than a minute or [force] is set. Returns null when nothing could be fetched.
+     */
+    suspend fun getSnapshot(lines: Set<String>, stationCode: String, force: Boolean = false): LiveSnapshot? =
+        coroutineScope {
+            val station = stationCode.uppercase().trim()
+            val snapshots = lines.filter(::isLineSupported).map { line ->
+                async {
+                    val cached = LiveCache.getBulk(line.uppercase(), station)
+                    if (!force && cached != null && cached.ageMillis < LiveCache.FRESH_MILLIS) cached
+                    else fetchAllLiveTrains(line, station).map { LiveCache.getBulk(line.uppercase(), station) }.getOrNull()
+                }
+            }.awaitAll().filterNotNull()
+            if (snapshots.isEmpty()) null
+            else LiveSnapshot(
+                statuses = snapshots.fold(emptyMap()) { all, next -> all + next.statuses },
+                fetchedAtMillis = snapshots.minOf { it.fetchedAtMillis }
+            )
+        }
 
     suspend fun fetchSingleTrainInfo(trainNumber: String): Result<SingleTrainLiveInfo> =
         withContext(Dispatchers.IO) {
@@ -138,6 +165,8 @@ class LiveClient(context: Context) {
                         Result.success(info)
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Result.failure(e)
             }

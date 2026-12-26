@@ -8,6 +8,7 @@ object LiveStatusParser {
 
     private val DELAY_LATE_REGEX = Regex("(\\d+)\\s*min\\s*Late", RegexOption.IGNORE_CASE)
     private val DELAY_EARLY_REGEX = Regex("(\\d+)\\s*min\\s*Early", RegexOption.IGNORE_CASE)
+    private val NOW_AT_REGEX = Regex("\\(at\\s+(.+?)\\s+now\\)", RegexOption.IGNORE_CASE)
 
     fun parse(raw: String): LiveStatus {
         val trimmed = raw.trim()
@@ -44,8 +45,13 @@ object LiveStatusParser {
         // Kind and Location parsing
         var kind = LiveKind.UNKNOWN
         var location: String? = null
+        val nowAt = NOW_AT_REGEX.find(cleanStr)
 
         when {
+            nowAt != null -> { // "Reaching DADAR(at PRABHADEVI now)": the train itself is at Prabhadevi
+                kind = LiveKind.AT
+                location = titleCase(nowAt.groupValues[1].trim())
+            }
             cleanStr.startsWith("At ", ignoreCase = true) -> {
                 kind = LiveKind.AT
                 val part = cleanStr.substring(3).split(",")[0].trim()

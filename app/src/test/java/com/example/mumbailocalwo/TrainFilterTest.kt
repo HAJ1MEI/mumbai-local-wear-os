@@ -1,7 +1,7 @@
 package com.example.mumbailocalwo
 
 import com.example.mumbailocalwo.data.model.Train
-import com.example.mumbailocalwo.presentation.components.TrainFilter
+import com.example.mumbailocalwo.domain.TrainFilter
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

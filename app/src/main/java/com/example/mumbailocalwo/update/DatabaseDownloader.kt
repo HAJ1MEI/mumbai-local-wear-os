@@ -13,7 +13,7 @@ import java.util.concurrent.TimeUnit
 
 class DatabaseDownloader(context: Context) {
 
-    private val networkGate = NetworkGate(context.applicationContext)
+    private val networkGate = NetworkGate()
 
     private val httpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
